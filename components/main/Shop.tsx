@@ -38,9 +38,10 @@ import {
   Truck,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ShopProductGrid } from "./shop/ShopProductGrid";
 import { ShopSidebar } from "./shop/ShopSidebar";
 
@@ -53,10 +54,13 @@ export default function ShopPage() {
   // Filter States
   const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    searchParams.get("category") || "all"
+    searchParams.get("category") || "all",
   );
+  const urlFilterInitial = searchParams.get("filter");
   const [selectedStatus, setSelectedStatus] = useState<string>(
-    searchParams.get("filter") || "all"
+    urlFilterInitial && ["sale", "new", "bestsellers", "featured"].includes(urlFilterInitial)
+      ? urlFilterInitial
+      : "all",
   );
   const [minPrice, setMinPrice] = useState<string>("");
   const [maxPrice, setMaxPrice] = useState<string>("");
@@ -69,62 +73,81 @@ export default function ShopPage() {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const itemsPerPage = 32;
 
-  // Sync search query, category, and URL filter parameters
-  useEffect(() => {
-    setSearchQuery(searchParams.get("search") || "");
-
-    const urlCategory = searchParams.get("category");
-    if (urlCategory) {
-      setSelectedCategory(urlCategory);
-    } else {
-      setSelectedCategory("all");
-    }
-
+  // Sync URL query changes without triggering effects
+  const paramsKey = searchParams.toString();
+  const [prevParamsKey, setPrevParamsKey] = useState(paramsKey);
+  if (paramsKey !== prevParamsKey) {
+    setPrevParamsKey(paramsKey);
     const urlFilter = searchParams.get("filter");
-    if (urlFilter && ["sale", "new", "bestsellers", "featured"].includes(urlFilter)) {
-      setSelectedStatus(urlFilter);
-    } else if (!urlFilter) {
-      setSelectedStatus("all");
-    }
-  }, [searchParams]);
-
-  // Reset page when filters change
-  useEffect(() => {
+    setSearchQuery(searchParams.get("search") || "");
+    setSelectedCategory(searchParams.get("category") || "all");
+    setSelectedStatus(
+      urlFilter && ["sale", "new", "bestsellers", "featured"].includes(urlFilter)
+        ? urlFilter
+        : "all",
+    );
     setCurrentPage(1);
-  }, [searchQuery, selectedCategory, selectedStatus, minPrice, maxPrice, inStockOnly, sortBy]);
+  }
 
-  // Parse numeric price parameters
+  const updateSearchQuery = (val: string) => {
+    setSearchQuery(val);
+    setCurrentPage(1);
+  };
+  const updateCategory = (val: string) => {
+    setSelectedCategory(val);
+    setCurrentPage(1);
+  };
+  const updateStatus = (val: string) => {
+    setSelectedStatus(val);
+    setCurrentPage(1);
+  };
+  const updateMinPrice = (val: string) => {
+    setMinPrice(val);
+    setCurrentPage(1);
+  };
+  const updateMaxPrice = (val: string) => {
+    setMaxPrice(val);
+    setCurrentPage(1);
+  };
+  const updateInStockOnly = (val: boolean) => {
+    setInStockOnly(val);
+    setCurrentPage(1);
+  };
+  const updateSortBy = (val: string) => {
+    setSortBy(val);
+    setCurrentPage(1);
+  };
+
   const numMinPrice = minPrice !== "" && !isNaN(Number(minPrice)) ? Number(minPrice) : null;
   const numMaxPrice = maxPrice !== "" && !isNaN(Number(maxPrice)) ? Number(maxPrice) : null;
 
-  // Backend Supabase Queries
   const { data: allProducts = [] } = useProducts();
   const { data: categories = [], isLoading: categoriesLoading } = useCategories();
   const { data: categoryCounts = {} } = useCategoryProductCounts();
 
-  // slider upper end follows the most expensive product
   const priceLimit = useMemo(
-    () => Math.max(1000, Math.ceil(Math.max(0, ...allProducts.map((p) => p.price)) / 100) * 100),
-    [allProducts]
+    () =>
+      Math.max(
+        1000,
+        Math.ceil(Math.max(0, ...allProducts.map((p) => p.price)) / 100) * 100,
+      ),
+    [allProducts],
   );
 
-  // Dynamic Status Flags
   const hasSaleProducts = useMemo(
     () => allProducts.some((p) => p.sale_price && p.sale_price < p.price),
-    [allProducts]
+    [allProducts],
   );
-  const hasNewProducts = useMemo(
-    () => allProducts.some((p) => p.is_new),
-    [allProducts]
-  );
+  const hasNewProducts = useMemo(() => allProducts.some((p) => p.is_new), [allProducts]);
   const hasBestSellers = useMemo(
     () => allProducts.some((p) => p.is_best_seller),
-    [allProducts]
+    [allProducts],
   );
   const hasFeaturedProducts = useMemo(
     () => allProducts.some((p) => p.is_featured),
-    [allProducts]
+    [allProducts],
   );
+
   const { data, isLoading: productsLoading } = useFilteredShopProducts({
     searchQuery,
     categorySlug: selectedCategory,
@@ -140,14 +163,14 @@ export default function ShopPage() {
   const products = data?.products || [];
   const totalProductsCount = data?.totalCount || 0;
   const totalPages = Math.ceil(totalProductsCount / itemsPerPage);
-
   const isLoading = productsLoading || categoriesLoading;
 
-  // Active filter count calculation
   const activeFiltersCount = useMemo(() => {
     let count = 0;
     if (searchQuery) count++;
-    if (selectedCategory && selectedCategory !== "all") count += selectedCategory.split(",").length;
+    if (selectedCategory && selectedCategory !== "all") {
+      count += selectedCategory.split(",").filter(Boolean).length;
+    }
     if (selectedStatus !== "all") count++;
     if (minPrice !== "" || maxPrice !== "") count++;
     if (inStockOnly) count++;
@@ -166,185 +189,165 @@ export default function ShopPage() {
     router.replace(pathname);
   };
 
+  const statusTabs = [
+    { key: "all", label: t("coffee.menu.all"), show: true },
+    { key: "sale", label: t("shop.onSale"), show: hasSaleProducts },
+    { key: "new", label: t("shop.newArrivals"), show: hasNewProducts },
+    { key: "bestsellers", label: t("shop.bestSellers"), show: hasBestSellers },
+    { key: "featured", label: t("shop.featured"), show: hasFeaturedProducts },
+  ].filter((tab) => tab.show);
+
   return (
-    <>
-      <div className="menu-page bg-brand-cream min-h-screen pb-20">
-        {/* same page width as the home page */}
-        <style>{".menu-page .container-shop { max-width: 1560px; }"}</style>
-        {/* Hero banner */}
-        <div className="container-shop pt-4">
-          <div className="relative overflow-hidden rounded-[2rem] bg-brand-forest px-6 py-9 sm:px-12 sm:py-12">
-            <img
-              src="/brand/apple-tart-mark.png"
-              alt=""
-              className="pointer-events-none absolute -bottom-14 -end-10 w-56 rotate-[-10deg] opacity-20 sm:w-80 sm:opacity-50"
-            />
-            <div className="relative">
-              <nav className="mb-4 flex items-center gap-2 text-xs text-white/70">
-                <Link href="/" className="flex items-center gap-1 transition-colors hover:text-brand-gold">
+    <div className="menu-page min-h-screen bg-brand-cream pb-20 text-brand-forest">
+      <style>{".menu-page .container-shop { max-width: calc(1496px + 4rem); }"}</style>
+
+      {/* Slim Bakery Hero Banner */}
+      <div className="container-shop pt-4 sm:pt-5">
+        <div className="relative overflow-hidden rounded-[2rem] bg-brand-forest px-6 py-7 shadow-[0_14px_36px_rgba(1,50,31,0.14)] sm:px-10 sm:py-9">
+          <Image
+            src="/brand/apple-tart-mark.png"
+            alt=""
+            width={288}
+            height={288}
+            className="pointer-events-none absolute -bottom-14 -end-10 w-52 rotate-[-10deg] opacity-20 sm:w-72 sm:opacity-45"
+          />
+          <div className="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <nav className="mb-3 flex items-center gap-2 text-xs text-white/70">
+                <Link
+                  href="/"
+                  className="flex items-center gap-1 transition-colors hover:text-brand-gold"
+                >
                   <Home className="h-3.5 w-3.5" />
                   <span>{t("common.home")}</span>
                 </Link>
                 <ChevronRight className="h-3 w-3 rtl:-scale-x-100" />
                 <span className="font-medium text-brand-gold">{t("nav.menu")}</span>
               </nav>
-                <h1 className="max-w-xl text-balance font-serif text-3xl font-bold leading-tight text-white sm:text-5xl">
-                  {selectedCategory !== "all"
-                    ? (selectedCategory.split(",").length > 1
-                        ? t("shop.multipleCategories")
-                        : categories.find((c) => c.slug === selectedCategory)?.name || t("shop.menuCollection"))
-                    : t("coffee.menu.title")}
-                </h1>
-                <p className="mt-3 max-w-md text-sm leading-6 text-white/85 sm:text-base">{t("shop.description")}</p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <span className="flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-xs text-white">
-                  <ShieldCheck className="h-4 w-4 text-brand-gold" />
-                  {t("shop.roastedDaily")}
-                </span>
-                <span className="flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-xs text-white">
-                  <Truck className="h-4 w-4 text-brand-gold" />
-                  {t("shop.cafeKitchen")}
-                </span>
-              </div>
+              <h1 className="max-w-xl text-balance font-serif text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
+                {selectedCategory !== "all"
+                  ? selectedCategory.split(",").filter(Boolean).length > 1
+                    ? t("shop.multipleCategories")
+                    : categories.find((c) => c.slug === selectedCategory)?.name ||
+                      t("shop.menuCollection")
+                  : t("coffee.menu.title")}
+              </h1>
+              <p className="mt-2 max-w-md text-sm leading-6 text-white/80 sm:text-base">
+                {t("shop.description")}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-xs">
+                <ShieldCheck className="h-3.5 w-3.5 text-brand-gold" />
+                {t("shop.roastedDaily")}
+              </span>
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-xs">
+                <Truck className="h-3.5 w-3.5 text-brand-gold" />
+                {t("shop.cafeKitchen")}
+              </span>
             </div>
           </div>
+        </div>
+      </div>
 
-          {/* Category picker */}
-          {categories.length > 0 && (
-            <div className="mt-6 overflow-x-auto scrollbar-none">
-              <div className="mx-auto flex w-max gap-4 px-1 py-1 sm:gap-8">
-                {[{ id: "all", slug: "all", name: t("shop.allCollection"), image: "/brand/apple-tart-mark.png" }, ...categories].map((category) => {
-                  const isSelected = selectedCategory.split(",").includes(category.slug);
+      {/* Main Two-Column Menu Layout */}
+      <div className="container-shop pt-6">
+        <div className="flex flex-col items-start gap-6 lg:flex-row lg:gap-7">
+          {/* Desktop Sidebar with Small Category Images */}
+          <aside className="hidden w-72 shrink-0 self-start lg:sticky lg:top-24 lg:block">
+            <div className="rounded-3xl border border-brand-forest/10 bg-white p-5 shadow-[0_10px_28px_rgba(1,50,31,0.06)]">
+              <ShopSidebar
+                priceLimit={priceLimit}
+                minPrice={minPrice}
+                maxPrice={maxPrice}
+                setMinPrice={updateMinPrice}
+                setMaxPrice={updateMaxPrice}
+                categories={categories}
+                categoryCounts={categoryCounts}
+                selectedCategory={selectedCategory}
+                setSelectedCategory={updateCategory}
+                inStockOnly={inStockOnly}
+                setInStockOnly={updateInStockOnly}
+                activeFiltersCount={activeFiltersCount}
+                handleClearAllFilters={handleClearAllFilters}
+                totalProductsCount={allProducts.length}
+              />
+            </div>
+          </aside>
+
+          {/* Right Product Column */}
+          <div className="min-w-0 flex-1 w-full space-y-4">
+            {/* Mobile-only Quick Category Strip with Small Category Images */}
+            {categories.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => updateCategory("all")}
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
+                    selectedCategory === "all"
+                      ? "border-brand-forest bg-brand-forest text-brand-gold"
+                      : "border-brand-forest/15 bg-white text-brand-forest"
+                  }`}
+                >
+                  <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-brand-forest p-1">
+                    <Image
+                      src="/brand/apple-tart-mark.png"
+                      alt=""
+                      width={24}
+                      height={24}
+                      className="h-full w-full object-contain"
+                    />
+                  </span>
+                  <span>{t("coffee.menu.all")}</span>
+                </button>
+                {categories.map((cat) => {
+                  const isSelected = selectedCategory.split(",").includes(cat.slug);
                   return (
                     <button
-                      key={category.id}
+                      key={cat.id}
                       type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => setSelectedCategory(category.slug)}
-                      className="group flex w-20 shrink-0 flex-col items-center gap-2 sm:w-28"
+                      onClick={() => updateCategory(cat.slug)}
+                      className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
+                        isSelected
+                          ? "border-brand-forest bg-brand-forest text-brand-gold"
+                          : "border-brand-forest/15 bg-white text-brand-forest"
+                      }`}
                     >
-                      <span className={`h-20 w-20 overflow-hidden rounded-full border-2 p-1 transition-colors sm:h-24 sm:w-24 ${isSelected ? "border-brand-gold" : "border-transparent group-hover:border-brand-gold/50"}`}>
+                      <span className="h-6 w-6 overflow-hidden rounded-full bg-brand-cream-soft">
                         <img
-                          src={category.image || "/placeholder.png"}
+                          src={cat.image || "/brand/apple-tart-mark.png"}
                           alt=""
                           loading="lazy"
-                          className={`h-full w-full rounded-full ${category.id === "all" ? "bg-brand-forest object-contain p-3" : "object-cover"}`}
+                          className="h-full w-full object-cover"
                         />
                       </span>
-                      <span className={`w-full truncate text-center text-xs sm:text-sm ${isSelected ? "font-bold text-brand-forest" : "text-brand-muted"}`}>
-                        {category.name}
-                      </span>
+                      <span>{cat.name}</span>
                     </button>
                   );
                 })}
               </div>
-            </div>
-          )}
+            )}
 
-            {/* Quick Collection Status Tabs */}
-            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none justify-start sm:justify-center py-4">
-              <button
-                onClick={() => setSelectedStatus("all")}
-                className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all flex items-center gap-1.5 ${
-                  selectedStatus === "all"
-                    ? "bg-accent text-accent-foreground shadow-sm font-semibold"
-                    : "bg-background border border-border/80 text-foreground/80 hover:bg-secondary"
-                }`}
-              >
-                <span>{t("shop.allCollection")}</span>
-              </button>
-              {hasSaleProducts && (
-                <button
-                  onClick={() => setSelectedStatus("sale")}
-                  className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
-                    selectedStatus === "sale"
-                      ? "bg-accent text-accent-foreground shadow-sm font-semibold"
-                      : "bg-background border border-border/80 text-foreground/80 hover:bg-accent/10 hover:text-accent"
-                  }`}
-                >
-                  <span>{t("shop.onSale")}</span>
-                </button>
-              )}
-              {hasNewProducts && (
-                <button
-                  onClick={() => setSelectedStatus("new")}
-                  className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
-                    selectedStatus === "new"
-                      ? "bg-accent text-accent-foreground shadow-sm font-semibold"
-                      : "bg-background border border-border/80 text-foreground/80 hover:bg-accent/10 hover:text-accent"
-                  }`}
-                >
-                  <span>{t("shop.newArrivals")}</span>
-                </button>
-              )}
-              {hasBestSellers && (
-                <button
-                  onClick={() => setSelectedStatus("bestsellers")}
-                  className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
-                    selectedStatus === "bestsellers"
-                      ? "bg-accent text-accent-foreground shadow-sm font-semibold"
-                      : "bg-background border border-border/80 text-foreground/80 hover:bg-accent/10 hover:text-accent"
-                  }`}
-                >
-                  <span>{t("shop.bestSellers")}</span>
-                </button>
-              )}
-              {hasFeaturedProducts && (
-                <button
-                  onClick={() => setSelectedStatus("featured")}
-                  className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
-                    selectedStatus === "featured"
-                      ? "bg-accent text-accent-foreground shadow-sm font-semibold"
-                      : "bg-background border border-border/80 text-foreground/80 hover:bg-accent/10 hover:text-accent"
-                  }`}
-                >
-                  <span>{t("shop.featured")}</span>
-                </button>
-              )}
-            </div>
-        </div>
-
-        <div className="container-shop pb-16">
-          <div className="flex flex-col lg:flex-row gap-8 items-start">
-            {/* Sidebar - Desktop Fixed Sticky with Independent Category Scroll */}
-            <aside className="hidden lg:block w-64 shrink-0 sticky top-24 self-start z-30">
-              <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-xs">
-                <ShopSidebar
-                  priceLimit={priceLimit}
-                  minPrice={minPrice}
-                  maxPrice={maxPrice}
-                  setMinPrice={setMinPrice}
-                  setMaxPrice={setMaxPrice}
-                  categories={categories}
-                  categoryCounts={categoryCounts}
-                  selectedCategory={selectedCategory}
-                  setSelectedCategory={setSelectedCategory}
-                  inStockOnly={inStockOnly}
-                  setInStockOnly={setInStockOnly}
-                  activeFiltersCount={activeFiltersCount}
-                  handleClearAllFilters={handleClearAllFilters}
-                />
-              </div>
-            </aside>
-
-            {/* Main Content Area */}
-            <div className="flex-1 min-w-0">
-              {/* Control Bar: Search, Sorting, Grid Density, Mobile Drawer */}
-              <div className="bg-card border border-border/80 rounded-2xl p-3.5 mb-5 shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-                {/* Search Bar */}
+            {/* Unified Search, Status Pills, Grid Density & Sort Toolbar */}
+            <div className="space-y-3 rounded-3xl border border-brand-forest/10 bg-white p-3.5 shadow-[0_8px_24px_rgba(1,50,31,0.05)]">
+              <div className="flex flex-col items-stretch justify-between gap-3 md:flex-row md:items-center">
+                {/* Search Input */}
                 <div className="relative flex-1">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Search className="absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
                   <input
                     type="search"
-                    placeholder={t("shop.searchPlaceholder")}
+                    placeholder={t("coffee.menu.searchPlaceholder")}
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full h-10 pl-10 pr-9 text-xs md:text-sm bg-background border border-input rounded-xl focus:outline-none focus:ring-1 focus:ring-accent"
+                    onChange={(e) => updateSearchQuery(e.target.value)}
+                    className="h-10 w-full rounded-full border border-brand-forest/12 bg-brand-cream/70 ps-10 pe-9 text-xs text-brand-forest placeholder:text-brand-muted/70 focus:border-brand-forest/40 focus:bg-white focus:outline-none md:text-sm"
                   />
                   {searchQuery && (
                     <button
-                      onClick={() => setSearchQuery("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-muted text-muted-foreground"
+                      type="button"
+                      onClick={() => updateSearchQuery("")}
+                      aria-label={t("common.clear")}
+                      className="absolute end-3 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-brand-muted hover:bg-brand-cream"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -352,8 +355,8 @@ export default function ShopPage() {
                 </div>
 
                 {/* Controls Group */}
-                <div className="flex items-center gap-2 justify-between md:justify-end">
-                  {/* Mobile Filter Button */}
+                <div className="flex items-center justify-between gap-2 md:justify-end">
+                  {/* Mobile Filter Sheet Trigger */}
                   <Sheet
                     open={isMobileFilterOpen}
                     onOpenChange={setIsMobileFilterOpen}
@@ -362,12 +365,12 @@ export default function ShopPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="lg:hidden gap-1.5 rounded-xl text-xs h-10"
+                        className="h-10 gap-1.5 rounded-full border-brand-forest/15 bg-brand-cream/70 px-4 text-xs font-bold text-brand-forest hover:bg-brand-cream lg:hidden"
                       >
-                        <SlidersHorizontal className="h-3.5 w-3.5 text-accent" />
+                        <SlidersHorizontal className="h-3.5 w-3.5 text-brand-gold-dark" />
                         <span>{t("shop.filters")}</span>
                         {activeFiltersCount > 0 && (
-                          <Badge className="bg-accent text-accent-foreground text-[10px] px-1.5 py-0 h-4">
+                          <Badge className="h-4 bg-brand-forest px-1.5 py-0 text-[10px] text-brand-gold">
                             {activeFiltersCount}
                           </Badge>
                         )}
@@ -375,77 +378,86 @@ export default function ShopPage() {
                     </SheetTrigger>
                     <SheetContent
                       side={activeLanguage === "ar" ? "right" : "left"}
-                      className="w-80 overflow-y-auto p-6"
+                      className="w-80 overflow-y-auto bg-white p-6 text-brand-forest"
                     >
-                      <SheetHeader className="p-0 pb-4 border-b border-border">
-                        <SheetTitle className="flex items-center gap-2 text-base">
-                          <Filter className="h-4 w-4 text-accent" />
+                      <SheetHeader className="border-b border-brand-forest/10 p-0 pb-4">
+                        <SheetTitle className="flex items-center gap-2 font-serif text-base font-bold text-brand-forest">
+                          <Filter className="h-4 w-4 text-brand-gold-dark" />
                           {t("shop.filterProducts")}
                         </SheetTitle>
                       </SheetHeader>
-                      <div className="mt-4 pb-8">
+                      <div className="mt-5 pb-8">
                         <ShopSidebar
                           priceLimit={priceLimit}
                           minPrice={minPrice}
                           maxPrice={maxPrice}
-                          setMinPrice={setMinPrice}
-                          setMaxPrice={setMaxPrice}
+                          setMinPrice={updateMinPrice}
+                          setMaxPrice={updateMaxPrice}
                           categories={categories}
                           categoryCounts={categoryCounts}
                           selectedCategory={selectedCategory}
-                          setSelectedCategory={setSelectedCategory}
+                          setSelectedCategory={updateCategory}
                           inStockOnly={inStockOnly}
-                          setInStockOnly={setInStockOnly}
+                          setInStockOnly={updateInStockOnly}
                           activeFiltersCount={activeFiltersCount}
                           handleClearAllFilters={handleClearAllFilters}
                           onItemClick={() => setIsMobileFilterOpen(false)}
+                          totalProductsCount={allProducts.length}
                         />
                       </div>
                     </SheetContent>
                   </Sheet>
 
-                  {/* Grid Layout Density Switcher (Desktop/Tablet) */}
-                  <div className="hidden sm:flex items-center gap-1 bg-secondary/60 p-1 rounded-xl border border-border/60">
+                  {/* Grid Density Switcher */}
+                  <div className="hidden items-center gap-1 rounded-full border border-brand-forest/10 bg-brand-cream p-1 sm:flex">
                     <button
+                      type="button"
                       onClick={() => setGridCols("list")}
                       title={t("shop.listView")}
-                      className={`p-1.5 rounded-lg transition-colors ${
+                      aria-label={t("shop.listView")}
+                      className={`rounded-full p-1.5 transition-colors ${
                         gridCols === "list"
-                          ? "bg-background text-accent shadow-xs font-bold"
-                          : "text-muted-foreground hover:text-foreground"
+                          ? "bg-brand-forest text-brand-gold shadow-xs"
+                          : "text-brand-muted hover:text-brand-forest"
                       }`}
                     >
                       <List className="h-4 w-4" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => setGridCols("2")}
                       title={t("shop.twoColumns")}
-                      className={`p-1.5 rounded-lg transition-colors ${
+                      aria-label={t("shop.twoColumns")}
+                      className={`rounded-full p-1.5 transition-colors ${
                         gridCols === "2"
-                          ? "bg-background text-accent shadow-xs font-bold"
-                          : "text-muted-foreground hover:text-foreground"
+                          ? "bg-brand-forest text-brand-gold shadow-xs"
+                          : "text-brand-muted hover:text-brand-forest"
                       }`}
                     >
                       <Grid2X2 className="h-4 w-4" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => setGridCols("3")}
                       title={t("shop.threeColumns")}
-                      className={`p-1.5 rounded-lg transition-colors ${
+                      aria-label={t("shop.threeColumns")}
+                      className={`rounded-full p-1.5 transition-colors ${
                         gridCols === "3"
-                          ? "bg-background text-accent shadow-xs font-bold"
-                          : "text-muted-foreground hover:text-foreground"
+                          ? "bg-brand-forest text-brand-gold shadow-xs"
+                          : "text-brand-muted hover:text-brand-forest"
                       }`}
                     >
                       <LayoutGrid className="h-4 w-4" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => setGridCols("4")}
                       title={t("shop.fourColumns")}
-                      className={`p-1.5 rounded-lg transition-colors ${
+                      aria-label={t("shop.fourColumns")}
+                      className={`rounded-full p-1.5 transition-colors ${
                         gridCols === "4"
-                          ? "bg-background text-accent shadow-xs font-bold"
-                          : "text-muted-foreground hover:text-foreground"
+                          ? "bg-brand-forest text-brand-gold shadow-xs"
+                          : "text-brand-muted hover:text-brand-forest"
                       }`}
                     >
                       <Grid3X3 className="h-4 w-4" />
@@ -453,21 +465,17 @@ export default function ShopPage() {
                   </div>
 
                   {/* Sort Dropdown */}
-                  <Select value={sortBy} onValueChange={setSortBy}>
-                    <SelectTrigger className="w-[150px] md:w-[170px] h-10 rounded-xl text-xs">
+                  <Select value={sortBy} onValueChange={updateSortBy}>
+                    <SelectTrigger className="h-10 w-[155px] rounded-full border-brand-forest/15 bg-brand-cream/70 px-3.5 text-xs font-semibold text-brand-forest md:w-[175px]">
                       <div className="flex items-center gap-1.5 truncate">
-                        <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                        <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-brand-gold-dark" />
                         <SelectValue placeholder={t("shop.sortBy")} />
                       </div>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="newest">{t("shop.newestFirst")}</SelectItem>
-                      <SelectItem value="price-low">
-                        {t("shop.priceLowToHigh")}
-                      </SelectItem>
-                      <SelectItem value="price-high">
-                        {t("shop.priceHighToLow")}
-                      </SelectItem>
+                      <SelectItem value="price-low">{t("shop.priceLowToHigh")}</SelectItem>
+                      <SelectItem value="price-high">{t("shop.priceHighToLow")}</SelectItem>
                       <SelectItem value="bestsellers">{t("shop.bestSellers")}</SelectItem>
                       <SelectItem value="name-asc">{t("shop.nameAToZ")}</SelectItem>
                     </SelectContent>
@@ -475,134 +483,162 @@ export default function ShopPage() {
                 </div>
               </div>
 
-              {/* Active Filter Badges Bar */}
-              {activeFiltersCount > 0 && (
-                <div className="flex flex-wrap items-center gap-2 mb-4 bg-muted/30 p-2.5 rounded-xl border border-border/50">
-                  <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
-                    <Filter className="h-3 w-3" /> {t("shop.activeFilters")}
-                  </span>
+              {/* Collection Status Filter Chips */}
+              {statusTabs.length > 1 && (
+                <div className="flex items-center gap-2 overflow-x-auto border-t border-brand-forest/8 pt-2.5 scrollbar-none">
+                  {statusTabs.map((tab) => {
+                    const active = selectedStatus === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => updateStatus(tab.key)}
+                        className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                          active
+                            ? "bg-brand-gold text-brand-forest shadow-xs"
+                            : "border border-brand-forest/12 bg-brand-cream/65 text-brand-forest hover:bg-brand-cream"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
-                  {searchQuery && (
-                    <Badge
-                      variant="secondary"
-                      className="gap-1 text-xs py-1 px-2.5 rounded-lg"
-                    >
-                      <span>{t("shop.search")} &quot;{searchQuery}&quot;</span>
-                      <X
-                        className="h-3 w-3 cursor-pointer hover:text-destructive"
-                        onClick={() => setSearchQuery("")}
-                      />
-                    </Badge>
-                  )}
+            {/* Active Filter Badges Bar */}
+            {activeFiltersCount > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-brand-forest/10 bg-white/80 p-3">
+                <span className="flex items-center gap-1 text-xs font-bold text-brand-muted">
+                  <Filter className="h-3 w-3 text-brand-gold-dark" />
+                  {t("shop.activeFilters")}
+                </span>
 
-                  {selectedCategory &&
-                    selectedCategory !== "all" &&
-                    selectedCategory.split(",").map((slug) => (
+                {searchQuery && (
+                  <Badge
+                    variant="secondary"
+                    className="gap-1 rounded-full bg-brand-cream px-3 py-1 text-xs text-brand-forest"
+                  >
+                    <span>
+                      {t("shop.search")} &quot;{searchQuery}&quot;
+                    </span>
+                    <X
+                      className="h-3 w-3 cursor-pointer hover:text-destructive"
+                      onClick={() => updateSearchQuery("")}
+                    />
+                  </Badge>
+                )}
+
+                {selectedCategory &&
+                  selectedCategory !== "all" &&
+                  selectedCategory
+                    .split(",")
+                    .filter(Boolean)
+                    .map((slug) => (
                       <Badge
                         key={slug}
                         variant="secondary"
-                        className="gap-1 text-xs py-1 px-2.5 rounded-lg"
+                        className="gap-1 rounded-full bg-brand-cream px-3 py-1 text-xs text-brand-forest"
                       >
                         <span>
                           {t("shop.category")}{" "}
-                          {categories.find((c) => c.slug === slug)?.name ||
-                            slug}
+                          {categories.find((c) => c.slug === slug)?.name || slug}
                         </span>
                         <X
                           className="h-3 w-3 cursor-pointer hover:text-destructive"
                           onClick={() => {
-                            const current = selectedCategory.split(",");
-                            const newCategories = current.filter(
-                              (c) => c !== slug
-                            );
-                            setSelectedCategory(
-                              newCategories.length > 0
-                                ? newCategories.join(",")
-                                : "all"
-                            );
+                            const next = selectedCategory
+                              .split(",")
+                              .filter((c) => c && c !== slug);
+                            updateCategory(next.length > 0 ? next.join(",") : "all");
                           }}
                         />
                       </Badge>
                     ))}
 
-                  {selectedStatus !== "all" && (
-                    <Badge
-                      variant="secondary"
-                      className="gap-1 text-xs py-1 px-2.5 rounded-lg"
-                    >
-                      <span>
-                        {t("shop.type")} {t(
-                          selectedStatus === "sale"
-                            ? "shop.onSale"
-                            : selectedStatus === "new"
-                              ? "shop.newArrivals"
-                              : selectedStatus === "bestsellers"
-                                ? "shop.bestSellers"
-                                : "shop.featured",
-                        )}
-                      </span>
-                      <X
-                        className="h-3 w-3 cursor-pointer hover:text-destructive"
-                        onClick={() => setSelectedStatus("all")}
-                      />
-                    </Badge>
-                  )}
-
-                  {(minPrice !== "" || maxPrice !== "") && (
-                    <Badge
-                      variant="secondary"
-                      className="gap-1 text-xs py-1 px-2.5 rounded-lg"
-                    >
-                      <span>
-                        {t("product.price")}: {formatCurrency(Number(minPrice || 0))} - {maxPrice ? formatCurrency(Number(maxPrice)) : t("shop.maxPrice")}
-                      </span>
-                      <X
-                        className="h-3 w-3 cursor-pointer hover:text-destructive"
-                        onClick={() => {
-                          setMinPrice("");
-                          setMaxPrice("");
-                        }}
-                      />
-                    </Badge>
-                  )}
-
-                  {inStockOnly && (
-                    <Badge
-                      variant="secondary"
-                      className="gap-1 text-xs py-1 px-2.5 rounded-lg"
-                    >
-                      <span>{t("shop.inStockOnly")}</span>
-                      <X
-                        className="h-3 w-3 cursor-pointer hover:text-destructive"
-                        onClick={() => setInStockOnly(false)}
-                      />
-                    </Badge>
-                  )}
-
-                  <button
-                    onClick={handleClearAllFilters}
-                    className="text-xs text-accent hover:underline font-medium ml-auto"
+                {selectedStatus !== "all" && (
+                  <Badge
+                    variant="secondary"
+                    className="gap-1 rounded-full bg-brand-cream px-3 py-1 text-xs text-brand-forest"
                   >
-                    {t("shop.clearAll")}
-                  </button>
-                </div>
-              )}
+                    <span>
+                      {t("shop.type")}{" "}
+                      {t(
+                        selectedStatus === "sale"
+                          ? "shop.onSale"
+                          : selectedStatus === "new"
+                            ? "shop.newArrivals"
+                            : selectedStatus === "bestsellers"
+                              ? "shop.bestSellers"
+                              : "shop.featured",
+                      )}
+                    </span>
+                    <X
+                      className="h-3 w-3 cursor-pointer hover:text-destructive"
+                      onClick={() => updateStatus("all")}
+                    />
+                  </Badge>
+                )}
 
-              <ShopProductGrid
-                isLoading={isLoading}
-                products={products}
-                totalProductsCount={totalProductsCount}
-                currentPage={currentPage}
-                itemsPerPage={itemsPerPage}
-                totalPages={totalPages}
-                gridCols={gridCols}
-                setCurrentPage={setCurrentPage}
-                handleClearAllFilters={handleClearAllFilters}
-              />
-            </div>
+                {(minPrice !== "" || maxPrice !== "") && (
+                  <Badge
+                    variant="secondary"
+                    className="gap-1 rounded-full bg-brand-cream px-3 py-1 text-xs text-brand-forest"
+                  >
+                    <span>
+                      {t("product.price")}: {formatCurrency(Number(minPrice || 0))} –{" "}
+                      {maxPrice
+                        ? formatCurrency(Number(maxPrice))
+                        : t("shop.maxPrice")}
+                    </span>
+                    <X
+                      className="h-3 w-3 cursor-pointer hover:text-destructive"
+                      onClick={() => {
+                        updateMinPrice("");
+                        updateMaxPrice("");
+                      }}
+                    />
+                  </Badge>
+                )}
+
+                {inStockOnly && (
+                  <Badge
+                    variant="secondary"
+                    className="gap-1 rounded-full bg-brand-cream px-3 py-1 text-xs text-brand-forest"
+                  >
+                    <span>{t("shop.inStockOnly")}</span>
+                    <X
+                      className="h-3 w-3 cursor-pointer hover:text-destructive"
+                      onClick={() => updateInStockOnly(false)}
+                    />
+                  </Badge>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleClearAllFilters}
+                  className="ms-auto text-xs font-bold text-brand-gold-dark hover:underline"
+                >
+                  {t("shop.clearAll")}
+                </button>
+              </div>
+            )}
+
+            <ShopProductGrid
+              isLoading={isLoading}
+              products={products}
+              totalProductsCount={totalProductsCount}
+              currentPage={currentPage}
+              itemsPerPage={itemsPerPage}
+              totalPages={totalPages}
+              gridCols={gridCols}
+              setCurrentPage={setCurrentPage}
+              handleClearAllFilters={handleClearAllFilters}
+            />
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }

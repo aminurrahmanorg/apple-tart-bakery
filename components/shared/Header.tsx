@@ -50,9 +50,8 @@ export function Header() {
                 key={link.key}
                 href={link.href}
                 aria-current={active ? "page" : undefined}
-                className={`text-[15px] font-bold text-white transition-colors hover:text-brand-gold ${
-                  active ? "text-brand-gold" : ""
-                }`}
+                className={`text-[15px] font-bold text-white transition-colors hover:text-brand-gold ${active ? "text-brand-gold" : ""
+                  }`}
               >
                 {t(link.key)}
               </Link>
@@ -74,11 +73,10 @@ export function Header() {
             href="/cart"
             aria-label={translate("common.cart")}
             aria-current={pathname === "/cart" ? "page" : undefined}
-            className={`relative flex h-[46px] items-center gap-2 rounded-full border px-4 text-sm font-bold transition-colors ${
-              pathname === "/cart"
-                ? "border-brand-gold bg-white/10 text-brand-gold"
-                : "border-white/20 bg-white/5 text-white hover:border-brand-gold/60 hover:bg-white/10 hover:text-brand-gold"
-            }`}
+            className={`relative flex h-[46px] items-center gap-2 rounded-full border px-4 text-sm font-bold transition-colors ${pathname === "/cart"
+              ? "border-brand-gold bg-white/10 text-brand-gold"
+              : "border-white/20 bg-white/5 text-white hover:border-brand-gold/60 hover:bg-white/10 hover:text-brand-gold"
+              }`}
           >
             <ShoppingCart className="h-4 w-4 text-brand-gold" />
             <span>{translate("common.cart")}</span>
@@ -89,10 +87,10 @@ export function Header() {
             )}
           </Link>
           <Link
-            href="/checkout"
+            href="/shop"
             className="flex h-[46px] items-center justify-center rounded-full bg-brand-gold px-6 text-sm font-bold text-brand-forest transition-colors hover:bg-brand-gold-light"
           >
-            {t("reservation")}
+            {t("Order Now")}
           </Link>
         </div>
 
@@ -101,11 +99,10 @@ export function Header() {
             href="/cart"
             aria-label={translate("common.cart")}
             aria-current={pathname === "/cart" ? "page" : undefined}
-            className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
-              pathname === "/cart"
-                ? "border-brand-gold bg-white/10 text-brand-gold"
-                : "border-white/20 bg-white/5 text-white hover:bg-white/10"
-            }`}
+            className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${pathname === "/cart"
+              ? "border-brand-gold bg-white/10 text-brand-gold"
+              : "border-white/20 bg-white/5 text-white hover:bg-white/10"
+              }`}
           >
             <ShoppingCart className="h-5 w-5 text-brand-gold" />
             {totalItems > 0 && (
