@@ -165,13 +165,13 @@ export default function WishlistPage() {
                     e.stopPropagation();
                     removeFromWishlist(product.id);
                   }}
-                  className="absolute top-2 right-2 z-30 w-7.5 h-7.5 rounded-full bg-background/90 backdrop-blur-sm border border-border/80 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shadow-xs flex items-center justify-center transition-all duration-200"
+                  className="absolute end-4 top-4 sm:end-5 sm:top-5 z-30 flex h-8 w-8 items-center justify-center rounded-full border border-brand-forest/10 bg-white/90 text-muted-foreground shadow-sm backdrop-blur-sm transition-all duration-200 hover:bg-destructive/10 hover:text-destructive"
                   title="Remove from Wishlist"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
 
-                <ProductCard product={product} />
+                <ProductCard product={product} hideWishlist />
               </div>
             ))}
           </div>

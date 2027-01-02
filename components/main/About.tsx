@@ -104,7 +104,7 @@ export default function AboutPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-[70vh] pt-28 flex flex-col items-center justify-center bg-brand-cream">
+      <div className="min-h-[60vh] py-16 flex flex-col items-center justify-center bg-brand-cream">
         <div className="w-11 h-11 border-4 border-brand-forest border-t-brand-gold rounded-full animate-spin" />
         <p className="mt-4 text-sm text-brand-muted font-medium">{t("common.loading")}</p>
       </div>

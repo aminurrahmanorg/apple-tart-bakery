@@ -488,10 +488,10 @@ export default function ProductDetailsClient() {
       />
 
       <div
-        className={`container-shop section-padding pt-24 md:pt-28 ${isMobile ? "pb-28" : ""}`}
+        className={`container-shop pt-5 md:pt-7 ${isMobile ? "pb-28" : "pb-10"}`}
       >
         {/* Breadcrumb Navigation */}
-        <nav className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground mb-6 flex-wrap select-none">
+        <nav className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground mb-4 flex-wrap select-none">
           <Link href="/" className="hover:text-foreground transition-colors">
             {t("nav.home")}
           </Link>

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function page() {
   return (
-    <Suspense fallback={<div className="p-8 text-center pt-28">Loading...</div>}>
+    <Suspense fallback={<div className="p-8 text-center py-16">Loading...</div>}>
       <ShopPage />
     </Suspense>
   );

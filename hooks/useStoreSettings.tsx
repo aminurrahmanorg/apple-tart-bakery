@@ -58,9 +58,6 @@ export interface StoreSettings {
   terms_content: string;
   // Navigation / Header Categories
   header_categories: string;
-  // Mobile Marquee
-  mobile_marquee_enabled: string;
-  mobile_marquee_text: string;
 }
 
 const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -119,8 +116,6 @@ const DEFAULT_STORE_SETTINGS: StoreSettings = {
   terms_title: "Terms of Service",
   terms_content: "Your terms of service content goes here.",
   header_categories: "",
-  mobile_marquee_enabled: "true",
-  mobile_marquee_text: "Fresh from the oven every day | Order cakes for birthdays and gatherings | Croissants and tarts made to share",
 };
 
 export const STORE_SETTINGS_QUERY_KEY = ["store-settings"];

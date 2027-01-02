@@ -2,11 +2,11 @@
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Loader2 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { ReactNode, useState } from "react";
 import { AdminHeader } from "./Header";
 import { AdminSidebar } from "./Sidebar";
-import { EntryLoader } from "@/components/shared/EntryLoader";
 
 import { useAuth } from "@/hooks/useAuth";
 import { useRouter } from "next/navigation";
@@ -52,7 +52,11 @@ export function AdminLayout({ children }: Props) {
   }
 
   if (isLoading) {
-    return <EntryLoader target="dashboard" keepUntilUnmount />;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-brand-cream">
+        <Loader2 className="h-8 w-8 animate-spin text-brand-forest" />
+      </div>
+    );
   }
 
   if (!user) {

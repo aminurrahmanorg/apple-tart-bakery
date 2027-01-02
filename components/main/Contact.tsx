@@ -133,7 +133,7 @@ export default function ContactPage() {
 
   return (
     <div className="min-h-screen bg-brand-cream text-brand-forest pb-20">
-      <section className="relative isolate overflow-hidden bg-brand-forest-deep pt-28 pb-20 text-white sm:pt-32 sm:pb-24">
+      <section className="relative isolate overflow-hidden bg-brand-forest-deep py-12 text-white sm:py-16">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -left-36 -top-32 h-[32rem] w-[32rem] rounded-full border border-brand-gold/15"

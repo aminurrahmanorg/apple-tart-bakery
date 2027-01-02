@@ -608,23 +608,6 @@
   -webkit-overflow-scrolling: touch;
 }
 
-@keyframes home-loader-progress {
-  0% {
-    transform: translateX(-120%);
-  }
-  100% {
-    transform: translateX(280%);
-  }
-}
-
-@keyframes marquee { 
-  0% { transform: translateX(0); } 
-  100% { transform: translateX(-50%); } 
-} 
-.animate-marquee { 
-  animation: marquee 40s linear infinite; 
-}
-
 /* Ensure all buttons and interactive elements have pointer cursor */
 button,
 [role="button"],

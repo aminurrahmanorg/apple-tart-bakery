@@ -1,9 +1,9 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { Category, Product } from "@/hooks/useShopData";
-import { Plus, ShoppingCart, Star } from "lucide-react";
+import { ShoppingCart, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,10 +12,11 @@ import { useProductRatingStats, useHideStockMap } from "@/hooks/useProductReview
 import { WishlistButton } from "./WishlistButton";
 
 interface ProductCardProps {
-  product: Product & { category?: Category | null };
+  product: Product & { category?: Category | null; hide_stock?: boolean };
+  hideWishlist?: boolean;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, hideWishlist = false }: ProductCardProps) {
   const { t, formatCurrency, activeLanguage } = useSiteSettings();
   const { addItem } = useCart();
   const router = useRouter();
@@ -24,10 +25,8 @@ export function ProductCard({ product }: ProductCardProps) {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
-
   const [isHovered, setIsHovered] = useState(false);
 
-  // Swipe handlers for mobile
   const minSwipeDistance = 50;
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -54,80 +53,73 @@ export function ProductCard({ product }: ProductCardProps) {
 
   const ratingInfo = getProductRating(product.id);
   const ratingValue = ratingInfo.avgRating;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const isStockHidden = hideStockMap[product.id] ?? (product as any)?.hide_stock ?? false;
-  const isOutOfStock = product.stock <= 0 || isStockHidden;
+  const isStockHidden = hideStockMap[product.id] ?? product.hide_stock ?? false;
+  const isOutOfStock = (product.stock <= 0 && !product.has_variants) || isStockHidden;
+  const isPurchaseDisabled = isStockHidden || (product.stock <= 0 && !product.has_variants);
   const productName =
     activeLanguage === "ar" ? product.name_ar || product.name : product.name;
 
-  const hasDiscount = product.sale_price && product.sale_price < product.price;
+  const hasDiscount = Boolean(product.sale_price && product.sale_price < product.price);
   const discountPercent = hasDiscount
     ? Math.round(((product.price - product.sale_price!) / product.price) * 100)
     : 0;
+  const discountLabel =
+    activeLanguage === "ar" ? `خصم ${discountPercent}%` : `${discountPercent}% off`;
+  const productHref = `/products/${product.slug || product.id}`;
 
-  const handleBuyNow = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    // products with options are chosen on the details page
-    if (product.has_variants) return router.push(`/products/${product.slug}`);
-
+  const addProductToCart = () => {
     addItem({
       id: product.id,
-      name: product.name,
+      productId: product.id,
+      slug: product.slug,
+      name: productName,
       price: product.price,
       salePrice: product.sale_price || undefined,
-      image: product.images[0] || "/placeholder.svg",
+      image: product.images?.[0] || "/brand/apple-tart-mark.png",
       quantity: 1,
       stock: product.stock || 10,
     });
-
-    router.push("/checkout");
   };
 
   const handleAddToCartClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
-    if (product.has_variants) return router.push(`/products/${product.slug}`);
+    // Products with variants must select options on the details page first.
+    if (product.has_variants) return router.push(productHref);
 
-    addItem({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      salePrice: product.sale_price || undefined,
-      image: product.images[0] || "/placeholder.svg",
-      quantity: 1,
-      stock: product.stock || 10,
-    });
-
+    addProductToCart();
     toast.success(t("product.addedToCart") || "Product added to cart", {
       description: `1x ${productName}`,
+      action: {
+        label: t("common.cart"),
+        onClick: () => router.push("/cart"),
+      },
     });
   };
 
-  const mainImage = product.images?.[currentImageIndex] || product.images?.[0] || "/placeholder.svg";
+  const mainImage =
+    product.images?.[currentImageIndex] || product.images?.[0] || "/brand/apple-tart-mark.png";
   const hoverImage = product.images?.[1] && isHovered ? product.images[1] : null;
 
   return (
-    <div 
-      className="group bg-card rounded-md border border-border/80 flex flex-col h-full overflow-hidden transition-all duration-300 hover:shadow-lg hover:shadow-foreground/5 p-2 justify-between"
+    <article
+      className="group flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-brand-forest/10 bg-white p-2 sm:p-2.5 shadow-[0_10px_28px_rgba(1,50,31,0.08)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(1,50,31,0.12)]"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       <div>
-        {/* Image wrapper with padding */}
-        <div 
-          className="relative aspect-square overflow-hidden bg-secondary/50 rounded-sm"
+        <div
+          className="relative aspect-square overflow-hidden rounded-2xl bg-brand-cream-soft"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
         >
-          <Link href={`/products/${product.slug}`} className="block w-full h-full relative overflow-hidden">
+          <Link href={productHref} className="relative block h-full w-full overflow-hidden">
             <Image
               src={hoverImage || mainImage}
               alt={productName}
-              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+              className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
               height={320}
               width={320}
               loading="lazy"
@@ -135,72 +127,74 @@ export function ProductCard({ product }: ProductCardProps) {
             />
           </Link>
 
-          {/* Top Left Discount Badge (replacing the NEW badge position, aligned directly with corner) */}
-          {hasDiscount && (
-            <div className="absolute top-0 left-0 z-10 pointer-events-none">
-              <span className="bg-accent text-accent-foreground px-2 py-1 text-[12px] font-bold rounded-tl-[3px] rounded-br-md block shadow-sm">
-                {discountPercent}% off
+          {hasDiscount ? (
+            <div className="pointer-events-none absolute start-2 top-2 sm:start-2.5 sm:top-2.5 z-10">
+              <span className="inline-flex items-center rounded-full bg-brand-forest px-2.5 py-0.5 text-[11px] font-bold text-brand-gold shadow-sm">
+                {discountLabel}
               </span>
             </div>
-          )}
+          ) : product.is_best_seller ? (
+            <div className="pointer-events-none absolute start-2 top-2 sm:start-2.5 sm:top-2.5 z-10">
+              <span className="inline-flex items-center rounded-full bg-brand-gold px-2.5 py-0.5 text-[11px] font-bold text-brand-forest shadow-sm">
+                {t("product.bestSeller")}
+              </span>
+            </div>
+          ) : product.is_new ? (
+            <div className="pointer-events-none absolute start-2 top-2 sm:start-2.5 sm:top-2.5 z-10">
+              <span className="inline-flex items-center rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-bold text-brand-forest shadow-sm">
+                {t("product.new")}
+              </span>
+            </div>
+          ) : null}
 
-          {/* Out of Stock Overlay Badge */}
           {isOutOfStock && (
-            <div className="absolute inset-0 bg-background/60 backdrop-blur-[1px] flex items-center justify-center z-10">
-              <span className="bg-destructive text-destructive-foreground px-2.5 py-1 rounded-md text-[11px] font-black uppercase tracking-wider shadow-sm">
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-brand-forest-deep/55 backdrop-blur-[2px]">
+              <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-brand-forest shadow-md">
                 {t("product.outOfStock")}
               </span>
             </div>
           )}
 
-          {/* Wishlist Button (Bottom Right of Image Area) */}
-          <WishlistButton
-            productId={product.id}
-            size="sm"
-            className="absolute bottom-2 right-2 z-20 bg-background/90 backdrop-blur-sm border border-border/60 shadow-sm hover:scale-105 active:scale-95 transition-all duration-300 opacity-100 md:opacity-0 md:group-hover:opacity-100 h-8 w-8 text-muted-foreground"
-          />
+          {!hideWishlist && (
+            <WishlistButton
+              productId={product.id}
+              size="sm"
+              className="absolute end-2 top-2 sm:end-2.5 sm:top-2.5 z-20 border border-brand-forest/10 bg-white/90 shadow-sm backdrop-blur-sm transition-all duration-200 hover:scale-105 active:scale-95"
+            />
+          )}
         </div>
 
-        {/* Content Details */}
-        <div className="pt-2 pb-0.5 flex flex-col">
-          <Link href={`/products/${product.slug}`} className="block group-hover:text-accent transition-colors">
-            <h3 className="font-semibold text-[16px] line-clamp-2 leading-5 h-10 overflow-hidden text-ellipsis text-foreground/90 transition-colors group-hover:text-accent">
+        <div className="px-1 pt-2.5">
+          <div className="flex items-center justify-between gap-2">
+            {product.category?.name && (
+              <span className="truncate text-[11px] font-semibold text-brand-muted">
+                {product.category.name}
+              </span>
+            )}
+            <span className="ms-auto inline-flex shrink-0 items-center gap-1 text-xs font-bold text-brand-forest">
+              <Star className="h-3.5 w-3.5 fill-brand-gold text-brand-gold" />
+              {ratingValue.toFixed(1)}
+            </span>
+          </div>
+
+          <Link href={productHref} className="block">
+            <h3 className="mt-1 line-clamp-2 min-h-[2.5rem] font-serif text-[14px] sm:text-[15px] font-bold leading-snug text-brand-forest transition-colors group-hover:text-brand-gold-dark">
               {productName}
             </h3>
           </Link>
 
-          {/* Review Stars */}
-          <div className="flex items-center gap-1 my-1">
-            <div className="flex items-center gap-0.5">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Star
-                  key={star}
-                  className={`h-3.5 w-3.5 ${star <= Math.round(ratingValue)
-                    ? "fill-amber-400 text-amber-400"
-                    : "text-border fill-muted/20"
-                    }`}
-                />
-              ))}
-            </div>
-            <span className="text-[10px] font-bold text-muted-foreground ml-0.5">
-              ({ratingValue.toFixed(1)})
-            </span>
-          </div>
-
-          {/* Price Box */}
-          <div className="flex items-center gap-1.5 text-md font-bold text-accent mt-0.5 leading-none">
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             {hasDiscount ? (
               <>
-                <span className="text-sm font-bold text-accent">
+                <span className="text-[15px] sm:text-base font-extrabold text-brand-forest">
                   {formatCurrency(product.sale_price!)}
                 </span>
-                <span className="text-muted-foreground/60 font-medium">-</span>
-                <span className="text-muted-foreground/80 line-through font-semibold text-xs">
+                <span className="text-xs font-medium text-brand-muted line-through">
                   {formatCurrency(product.price)}
                 </span>
               </>
             ) : (
-              <span className="text-sm font-bold text-foreground">
+              <span className="text-[15px] sm:text-base font-extrabold text-brand-forest">
                 {formatCurrency(product.price)}
               </span>
             )}
@@ -208,27 +202,23 @@ export function ProductCard({ product }: ProductCardProps) {
         </div>
       </div>
 
-      {/* Action Buttons Row */}
-      <div className="mt-2 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={handleBuyNow}
-          disabled={isStockHidden || (product.stock <= 0 && !product.has_variants)}
-          className="flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-secondary px-2 text-sm font-bold text-accent shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40"
+      <div className="mt-3 flex items-center gap-2">
+        <Link
+          href={productHref}
+          className="flex h-9 sm:h-10 min-w-0 flex-1 items-center justify-center rounded-full bg-brand-gold px-3 text-xs sm:text-[13px] font-bold text-brand-forest whitespace-nowrap shadow-sm transition-colors hover:bg-brand-gold-light"
         >
-          <Plus className="h-4 w-4 shrink-0" />
-          {t("product.buyNow")}
-        </button>
+          {t("product.orderNow")}
+        </Link>
         <button
           type="button"
           onClick={handleAddToCartClick}
-          disabled={isStockHidden || (product.stock <= 0 && !product.has_variants)}
+          disabled={isPurchaseDisabled}
           aria-label={`${t("product.addToCart")} ${productName}`}
-          className="flex h-10 w-12 shrink-0 items-center justify-center rounded-lg border border-accent/15 bg-accent/10 text-accent transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40"
+          className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full bg-brand-forest text-brand-gold shadow-sm transition-colors hover:bg-brand-forest-soft disabled:pointer-events-none disabled:opacity-40"
         >
           <ShoppingCart className="h-4 w-4" />
         </button>
       </div>
-    </div>
+    </article>
   );
 }

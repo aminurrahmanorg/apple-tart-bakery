@@ -1,9 +1,11 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
-import { Menu } from "lucide-react";
+import { Menu, ShoppingCart } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -21,6 +23,8 @@ export function Header() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const { lang, setLang, t } = useLanguage();
+  const { t: translate } = useSiteSettings();
+  const { totalItems } = useCart();
 
   const storeName = storeSettings?.store_name || "Apple Tart";
 
@@ -56,7 +60,7 @@ export function Header() {
           })}
         </nav>
 
-        <div className="hidden shrink-0 items-center gap-4 lg:flex">
+        <div className="hidden shrink-0 items-center gap-3 lg:flex">
           <select
             aria-label="Website language"
             value={lang}
@@ -67,6 +71,24 @@ export function Header() {
             <option value="ar">العربية</option>
           </select>
           <Link
+            href="/cart"
+            aria-label={translate("common.cart")}
+            aria-current={pathname === "/cart" ? "page" : undefined}
+            className={`relative flex h-[46px] items-center gap-2 rounded-full border px-4 text-sm font-bold transition-colors ${
+              pathname === "/cart"
+                ? "border-brand-gold bg-white/10 text-brand-gold"
+                : "border-white/20 bg-white/5 text-white hover:border-brand-gold/60 hover:bg-white/10 hover:text-brand-gold"
+            }`}
+          >
+            <ShoppingCart className="h-4 w-4 text-brand-gold" />
+            <span>{translate("common.cart")}</span>
+            {totalItems > 0 && (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-gold px-1.5 text-[11px] font-extrabold text-brand-forest">
+                {totalItems}
+              </span>
+            )}
+          </Link>
+          <Link
             href="/checkout"
             className="flex h-[46px] items-center justify-center rounded-full bg-brand-gold px-6 text-sm font-bold text-brand-forest transition-colors hover:bg-brand-gold-light"
           >
@@ -74,7 +96,24 @@ export function Header() {
           </Link>
         </div>
 
-        <div className="lg:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
+          <Link
+            href="/cart"
+            aria-label={translate("common.cart")}
+            aria-current={pathname === "/cart" ? "page" : undefined}
+            className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
+              pathname === "/cart"
+                ? "border-brand-gold bg-white/10 text-brand-gold"
+                : "border-white/20 bg-white/5 text-white hover:bg-white/10"
+            }`}
+          >
+            <ShoppingCart className="h-5 w-5 text-brand-gold" />
+            {totalItems > 0 && (
+              <span className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-gold px-1 text-[10px] font-extrabold text-brand-forest">
+                {totalItems}
+              </span>
+            )}
+          </Link>
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="text-white hover:bg-white/10 hover:text-white" aria-label="Open menu">

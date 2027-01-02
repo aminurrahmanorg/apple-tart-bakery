@@ -17,7 +17,7 @@ export function CategoryShowcase() {
   return (
     <section className="w-full bg-brand-cream px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-7xl snap-x gap-4 overflow-x-auto pb-4 no-scrollbar scrollbar-none lg:justify-center lg:overflow-visible">
-        {categories.slice(0, 5).map((category) => (
+        {categories.slice(0, 6).map((category) => (
           <Link key={category.id} href={`/shop?category=${category.slug}`} className={CARD}>
             <div className="aspect-square overflow-hidden bg-brand-cream-soft">
               <img src={category.image || "/placeholder.png"} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
